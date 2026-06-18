@@ -159,3 +159,37 @@ Retorna resumen de ventas de las 10 sucursales. Solo accesible con rol admin.
 | ...      | ...       | ...           | ...    |
 | OXXO_10  | cajero10  | cajero10123   | cajero |
 | OXXO_10  | admin10   | admin10123    | admin  |
+| GLOBAL   | super     | super123      | superadmin |
+
+> El **superadmin** se crea con `python seed_superadmin.py`. En el login se
+> elige la opción "🌐 Central (Super Admin)" (sucursal `GLOBAL`).
+
+---
+
+## Administración (rol `admin` / `superadmin`)
+
+Todos requieren login. `admin` opera **solo su sucursal**; `superadmin` puede
+indicar `?sucursal_id=OXXO_0X` o consultar **todas** (global). Parámetros
+comunes: `dias` (7/30/90, máx 90), `sucursal_id` (solo superadmin).
+
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| GET    | `/admin/dashboard`            | KPIs + series para gráficas (por día, sucursal, cajero, producto) |
+| GET    | `/admin/reporte/cajeros`      | Ventas, unidades, ticket promedio por cajero |
+| GET    | `/admin/reporte/productos`    | Inventario por producto y su distribución entre sucursales + vendidos |
+| GET    | `/admin/inventario/alertas`   | Productos con stock ≤ umbral (`?umbral=15`) |
+| GET    | `/admin/productos`            | Lista de productos para gestión |
+| POST   | `/admin/producto`             | Alta `{nombre, precio, stock, sucursal_id|"TODAS"}` |
+| PUT    | `/admin/producto`             | Edita `{sucursal_id, producto_id, nombre?, precio?, stock?}` |
+| DELETE | `/admin/producto`             | Baja `{sucursal_id, producto_id}` |
+| GET    | `/admin/usuarios`             | Lista de trabajadores |
+| POST   | `/admin/usuario`              | Alta `{username, password, rol, sucursal_id}` |
+| PUT    | `/admin/usuario`              | Cambia `{sucursal_id, username, nuevo_username?, nueva_password?}` |
+| DELETE | `/admin/usuario`              | Baja `{sucursal_id, username}` |
+| GET    | `/admin/auditoria`            | Bitácora de acciones (**solo superadmin**) |
+| GET    | `/admin/export/ventas.csv`    | Exporta ventas del periodo a CSV |
+| GET    | `/admin/export/inventario.csv`| Exporta inventario a CSV |
+
+### Vistas web (frontend)
+`/panel` (gráficas), `/gestion` (CRUD productos y trabajadores),
+`/reportes` (comparativa por sucursal/cajero/producto), `/auditoria` (superadmin).

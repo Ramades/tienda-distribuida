@@ -1,0 +1,339 @@
+{% extends "base.html" %}
+{% block title %}Gestión · OXXO{% endblock %}
+{% block nav_gestion %}activo{% endblock %}
+{% block main_class %}container-fluid px-3 px-lg-4 py-4{% endblock %}
+
+{% block content %}
+{% set es_super = session.usuario.rol == 'superadmin' %}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <h4 class="titulo-seccion mb-0">Gestión</h4>
+  {% if es_super %}
+  <div class="campo" style="min-width:220px">
+    <select id="fSucursal" class="form-select">
+      <option value="">🌐 Todas las sucursales</option>
+      {% for i in range(1, 11) %}
+      <option value="OXXO_{{ '%02d'|format(i) }}">OXXO_{{ '%02d'|format(i) }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% else %}
+  <span class="chip-sesion" style="background:var(--oxxo-gris);color:#fff">📍 {{ session.usuario.sucursal_id }}</span>
+  {% endif %}
+</div>
+
+<ul class="nav nav-tabs nav-tabs-oxxo mb-3" role="tablist">
+  <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabProductos">📦 Productos</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabUsuarios">🧑‍💼 Trabajadores</button></li>
+</ul>
+
+<div class="tab-content">
+  <!-- ============ PRODUCTOS ============ -->
+  <div class="tab-pane fade show active" id="tabProductos">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <input type="text" id="buscarProducto" class="form-control form-control-oxxo" style="max-width:280px" placeholder="🔍 Buscar producto…">
+      <button class="btn btn-oxxo" data-bs-toggle="modal" data-bs-target="#modalProducto" onclick="abrirNuevoProducto()">+ Agregar producto</button>
+    </div>
+    <div id="prodLoading" class="text-center text-muted py-4"><div class="spinner-border text-danger"></div></div>
+    <div class="table-responsive d-none" id="prodTablaWrap">
+      <table class="table tabla-oxxo align-middle mb-0">
+        <thead><tr><th>Producto</th><th>Sucursal</th><th class="text-end">Precio</th><th class="text-center">Stock</th><th class="text-end">Acciones</th></tr></thead>
+        <tbody id="prodTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ============ TRABAJADORES ============ -->
+  <div class="tab-pane fade" id="tabUsuarios">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <input type="text" id="buscarUsuario" class="form-control form-control-oxxo" style="max-width:280px" placeholder="🔍 Buscar trabajador…">
+      <button class="btn btn-oxxo" data-bs-toggle="modal" data-bs-target="#modalUsuario" onclick="abrirNuevoUsuario()">+ Agregar trabajador</button>
+    </div>
+    <div id="userLoading" class="text-center text-muted py-4"><div class="spinner-border text-danger"></div></div>
+    <div class="table-responsive d-none" id="userTablaWrap">
+      <table class="table tabla-oxxo align-middle mb-0">
+        <thead><tr><th>Usuario</th><th>Rol</th><th>Sucursal</th><th class="text-end">Acciones</th></tr></thead>
+        <tbody id="userTbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL PRODUCTO ============ -->
+<div class="modal fade" id="modalProducto" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius:18px;border:none">
+      <div class="modal-body p-4">
+        <h5 class="fw-bold mb-3" id="tituloModalProd">Nuevo producto</h5>
+        <div id="errProd" class="alert alert-danger d-none py-2"></div>
+        <input type="hidden" id="prodId"><input type="hidden" id="prodSucActual">
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Nombre</label>
+          <input type="text" id="prodNombre" class="form-control form-control-oxxo">
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col"><label class="form-label fw-semibold">Precio</label>
+            <input type="number" step="0.5" min="0" id="prodPrecio" class="form-control form-control-oxxo"></div>
+          <div class="col"><label class="form-label fw-semibold">Stock</label>
+            <input type="number" min="0" id="prodStock" class="form-control form-control-oxxo"></div>
+        </div>
+        <div class="mb-3" id="prodSucWrap">
+          <label class="form-label fw-semibold">Sucursal destino</label>
+          <select id="prodSucursal" class="form-select form-select-oxxo">
+            {% if es_super %}<option value="TODAS">🌐 Todas las sucursales</option>{% endif %}
+            {% for i in range(1, 11) %}
+            <option value="OXXO_{{ '%02d'|format(i) }}">OXXO_{{ '%02d'|format(i) }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-oxxo flex-grow-1" onclick="guardarProducto()">Guardar</button>
+          <button class="btn btn-outline-oxxo" data-bs-dismiss="modal">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL USUARIO ============ -->
+<div class="modal fade" id="modalUsuario" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius:18px;border:none">
+      <div class="modal-body p-4">
+        <h5 class="fw-bold mb-3" id="tituloModalUser">Nuevo trabajador</h5>
+        <div id="errUser" class="alert alert-danger d-none py-2"></div>
+        <input type="hidden" id="userModo" value="nuevo"><input type="hidden" id="userSucActual">
+        <div class="mb-3">
+          <label class="form-label fw-semibold" id="lblUsername">Usuario</label>
+          <input type="text" id="userName" class="form-control form-control-oxxo">
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold" id="lblPass">Contraseña</label>
+          <input type="text" id="userPass" class="form-control form-control-oxxo" placeholder="Mín. recomendado 6 caracteres">
+        </div>
+        <div class="row g-2 mb-3" id="userExtra">
+          <div class="col"><label class="form-label fw-semibold">Rol</label>
+            <select id="userRol" class="form-select form-select-oxxo">
+              <option value="cajero">cajero</option>
+              <option value="admin">admin</option>
+            </select></div>
+          <div class="col"><label class="form-label fw-semibold">Sucursal</label>
+            <select id="userSucursal" class="form-select form-select-oxxo">
+              {% for i in range(1, 11) %}
+              <option value="OXXO_{{ '%02d'|format(i) }}">OXXO_{{ '%02d'|format(i) }}</option>
+              {% endfor %}
+            </select></div>
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-oxxo flex-grow-1" onclick="guardarUsuario()">Guardar</button>
+          <button class="btn btn-outline-oxxo" data-bs-dismiss="modal">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const ES_SUPER = {{ 'true' if es_super else 'false' }};
+  const MI_SUCURSAL = "{{ session.usuario.sucursal_id }}";
+  const fmt = (n) => '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  let productos = [], usuarios = [];
+
+  function sucFiltro() {
+    const s = document.getElementById('fSucursal');
+    return s ? s.value : '';
+  }
+  function qsSuc() { return sucFiltro() ? '?sucursal_id=' + sucFiltro() : ''; }
+
+  async function api(url, metodo, body) {
+    const opts = { method: metodo, headers: { 'Content-Type': 'application/json' } };
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(url, opts);
+    if (res.status === 401) { window.location.href = '/login'; return null; }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Error en la operación');
+    return data;
+  }
+
+  // ---------- PRODUCTOS ----------
+  async function cargarProductos() {
+    document.getElementById('prodLoading').classList.remove('d-none');
+    document.getElementById('prodTablaWrap').classList.add('d-none');
+    productos = await api('/admin/productos' + qsSuc(), 'GET');
+    renderProductos();
+    document.getElementById('prodLoading').classList.add('d-none');
+    document.getElementById('prodTablaWrap').classList.remove('d-none');
+  }
+
+  function renderProductos() {
+    const filtro = document.getElementById('buscarProducto').value.toLowerCase();
+    const rows = productos.filter(p => p.nombre.toLowerCase().includes(filtro));
+    document.getElementById('prodTbody').innerHTML = rows.map(p => `
+      <tr>
+        <td class="fw-semibold">${p.nombre}</td>
+        <td><span class="text-muted">${p.sucursal_id}</span></td>
+        <td class="text-end">${fmt(p.precio)}</td>
+        <td class="text-center">${p.stock <= 15 ? '<span style="color:var(--oxxo-rojo);font-weight:700">' + p.stock + '</span>' : p.stock}</td>
+        <td class="text-end">
+          <button class="btn-icono" title="Editar" onclick='editarProducto(${JSON.stringify(p)})'>✏️</button>
+          <button class="btn-icono peligro" title="Eliminar" onclick="borrarProducto('${p.sucursal_id}','${p.producto_id}','${p.nombre.replace(/'/g,"")}')">🗑️</button>
+        </td>
+      </tr>`).join('') || '<tr><td colspan="5" class="text-center text-muted py-4">Sin productos.</td></tr>';
+  }
+
+  window.abrirNuevoProducto = function () {
+    document.getElementById('tituloModalProd').textContent = 'Nuevo producto';
+    document.getElementById('prodId').value = '';
+    document.getElementById('prodSucActual').value = '';
+    document.getElementById('prodNombre').value = '';
+    document.getElementById('prodPrecio').value = '';
+    document.getElementById('prodStock').value = '';
+    document.getElementById('prodSucWrap').style.display = '';
+    document.getElementById('errProd').classList.add('d-none');
+    if (!ES_SUPER) document.getElementById('prodSucursal').value = MI_SUCURSAL;
+  };
+
+  window.editarProducto = function (p) {
+    document.getElementById('tituloModalProd').textContent = 'Editar producto';
+    document.getElementById('prodId').value = p.producto_id;
+    document.getElementById('prodSucActual').value = p.sucursal_id;
+    document.getElementById('prodNombre').value = p.nombre;
+    document.getElementById('prodPrecio').value = p.precio;
+    document.getElementById('prodStock').value = p.stock;
+    document.getElementById('prodSucWrap').style.display = 'none'; // no se cambia de sucursal al editar
+    document.getElementById('errProd').classList.add('d-none');
+    new bootstrap.Modal(document.getElementById('modalProducto')).show();
+  };
+
+  window.guardarProducto = async function () {
+    const err = document.getElementById('errProd');
+    err.classList.add('d-none');
+    const id = document.getElementById('prodId').value;
+    const payload = {
+      nombre: document.getElementById('prodNombre').value.trim(),
+      precio: parseFloat(document.getElementById('prodPrecio').value),
+      stock: parseInt(document.getElementById('prodStock').value),
+    };
+    try {
+      if (id) {
+        payload.producto_id = id;
+        payload.sucursal_id = document.getElementById('prodSucActual').value;
+        await api('/admin/producto', 'PUT', payload);
+      } else {
+        payload.sucursal_id = ES_SUPER ? document.getElementById('prodSucursal').value : MI_SUCURSAL;
+        await api('/admin/producto', 'POST', payload);
+      }
+      bootstrap.Modal.getInstance(document.getElementById('modalProducto')).hide();
+      cargarProductos();
+    } catch (e) { err.textContent = e.message; err.classList.remove('d-none'); }
+  };
+
+  window.borrarProducto = async function (sucursal, id, nombre) {
+    if (!confirm(`¿Eliminar "${nombre}" de ${sucursal}?`)) return;
+    try { await api('/admin/producto', 'DELETE', { sucursal_id: sucursal, producto_id: id }); cargarProductos(); }
+    catch (e) { alert(e.message); }
+  };
+
+  // ---------- USUARIOS ----------
+  async function cargarUsuarios() {
+    document.getElementById('userLoading').classList.remove('d-none');
+    document.getElementById('userTablaWrap').classList.add('d-none');
+    usuarios = await api('/admin/usuarios' + qsSuc(), 'GET');
+    renderUsuarios();
+    document.getElementById('userLoading').classList.add('d-none');
+    document.getElementById('userTablaWrap').classList.remove('d-none');
+  }
+
+  function renderUsuarios() {
+    const filtro = document.getElementById('buscarUsuario').value.toLowerCase();
+    const rows = usuarios.filter(u => u.username.toLowerCase().includes(filtro));
+    document.getElementById('userTbody').innerHTML = rows.map(u => `
+      <tr>
+        <td class="fw-semibold">${u.username}</td>
+        <td><span class="tag-rol ${u.rol}">${u.rol}</span></td>
+        <td><span class="text-muted">${u.sucursal_id}</span></td>
+        <td class="text-end">
+          <button class="btn-icono" title="Editar nombre/contraseña" onclick="editarUsuario('${u.sucursal_id}','${u.username}')">✏️</button>
+          <button class="btn-icono peligro" title="Eliminar" onclick="borrarUsuario('${u.sucursal_id}','${u.username}')">🗑️</button>
+        </td>
+      </tr>`).join('') || '<tr><td colspan="4" class="text-center text-muted py-4">Sin trabajadores.</td></tr>';
+  }
+
+  window.abrirNuevoUsuario = function () {
+    document.getElementById('tituloModalUser').textContent = 'Nuevo trabajador';
+    document.getElementById('userModo').value = 'nuevo';
+    document.getElementById('userSucActual').value = '';
+    document.getElementById('userName').value = '';
+    document.getElementById('userPass').value = '';
+    document.getElementById('lblUsername').textContent = 'Usuario';
+    document.getElementById('lblPass').textContent = 'Contraseña';
+    document.getElementById('userExtra').style.display = '';
+    document.getElementById('errUser').classList.add('d-none');
+    if (!ES_SUPER) document.getElementById('userSucursal').value = MI_SUCURSAL;
+  };
+
+  window.editarUsuario = function (sucursal, username) {
+    document.getElementById('tituloModalUser').textContent = 'Editar: ' + username;
+    document.getElementById('userModo').value = 'editar';
+    document.getElementById('userSucActual').value = sucursal;
+    const inputNombre = document.getElementById('userName');
+    inputNombre.value = username;
+    inputNombre.dataset.original = username;
+    document.getElementById('userPass').value = '';
+    document.getElementById('lblUsername').textContent = 'Nuevo usuario (deja igual si no cambia)';
+    document.getElementById('lblPass').textContent = 'Nueva contraseña (vacío = no cambia)';
+    document.getElementById('userExtra').style.display = 'none'; // rol/sucursal no se cambian al editar
+    document.getElementById('errUser').classList.add('d-none');
+    new bootstrap.Modal(document.getElementById('modalUsuario')).show();
+  };
+
+  window.guardarUsuario = async function () {
+    const err = document.getElementById('errUser');
+    err.classList.add('d-none');
+    const modo = document.getElementById('userModo').value;
+    try {
+      if (modo === 'nuevo') {
+        await api('/admin/usuario', 'POST', {
+          username: document.getElementById('userName').value.trim(),
+          password: document.getElementById('userPass').value,
+          rol: document.getElementById('userRol').value,
+          sucursal_id: ES_SUPER ? document.getElementById('userSucursal').value : MI_SUCURSAL,
+        });
+      } else {
+        await api('/admin/usuario', 'PUT', {
+          sucursal_id: document.getElementById('userSucActual').value,
+          username: document.getElementById('userName').dataset.original || document.getElementById('userName').value.trim(),
+          nuevo_username: document.getElementById('userName').value.trim(),
+          nueva_password: document.getElementById('userPass').value || null,
+        });
+      }
+      bootstrap.Modal.getInstance(document.getElementById('modalUsuario')).hide();
+      cargarUsuarios();
+    } catch (e) { err.textContent = e.message; err.classList.remove('d-none'); }
+  };
+
+  window.borrarUsuario = async function (sucursal, username) {
+    if (!confirm(`¿Eliminar al trabajador "${username}" de ${sucursal}?`)) return;
+    try { await api('/admin/usuario', 'DELETE', { sucursal_id: sucursal, username }); cargarUsuarios(); }
+    catch (e) { alert(e.message); }
+  };
+
+  // editar usuario: necesitamos el nombre original para el PUT
+  document.getElementById('userName').addEventListener('focus', function () {
+    if (document.getElementById('userModo').value === 'editar' && !this.dataset.original) {
+      this.dataset.original = this.value;
+    }
+  });
+
+  // Filtros y búsqueda
+  document.getElementById('buscarProducto').addEventListener('input', renderProductos);
+  document.getElementById('buscarUsuario').addEventListener('input', renderUsuarios);
+  const selSuc = document.getElementById('fSucursal');
+  if (selSuc) selSuc.addEventListener('change', () => { cargarProductos(); cargarUsuarios(); });
+
+  cargarProductos();
+  cargarUsuarios();
+</script>
+{% endblock %}

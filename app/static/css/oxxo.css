@@ -1,0 +1,602 @@
+/* ============================================================
+   OXXO Distribuido — estilos base
+   Paleta: rojo #E8001C, amarillo #FFD100, gris oscuro #1A1A1A
+   ============================================================ */
+
+:root {
+  --oxxo-rojo: #E8001C;
+  --oxxo-rojo-osc: #C0001A;
+  --oxxo-amarillo: #FFD100;
+  --oxxo-gris: #1A1A1A;
+  --oxxo-gris-suave: #f4f5f7;
+  --oxxo-borde: #e6e8eb;
+  --oxxo-sombra: 0 4px 16px rgba(26, 26, 26, .08);
+  --oxxo-sombra-hover: 0 8px 28px rgba(26, 26, 26, .14);
+  --oxxo-radio: 16px;
+}
+
+* {
+  font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+body {
+  background: var(--oxxo-gris-suave);
+  color: var(--oxxo-gris);
+  min-height: 100vh;
+}
+
+/* ---------------- Navbar ---------------- */
+.navbar-oxxo {
+  background: var(--oxxo-rojo);
+  box-shadow: 0 2px 12px rgba(232, 0, 28, .25);
+}
+
+.navbar-oxxo .logo-oxxo {
+  font-weight: 800;
+  font-size: 1.55rem;
+  letter-spacing: 1px;
+  color: #fff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.navbar-oxxo .logo-oxxo .punto {
+  color: var(--oxxo-amarillo);
+}
+
+.navbar-oxxo .nav-link {
+  color: rgba(255, 255, 255, .85) !important;
+  font-weight: 500;
+  border-radius: 10px;
+  padding: .4rem .9rem !important;
+  transition: background .15s, color .15s;
+}
+
+.navbar-oxxo .nav-link:hover,
+.navbar-oxxo .nav-link.activo {
+  color: var(--oxxo-gris) !important;
+  background: var(--oxxo-amarillo);
+}
+
+.chip-sesion {
+  background: rgba(255, 255, 255, .15);
+  color: #fff;
+  border-radius: 999px;
+  padding: .35rem .9rem;
+  font-size: .85rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+}
+
+.chip-sesion .badge-rol {
+  background: var(--oxxo-amarillo);
+  color: var(--oxxo-gris);
+  border-radius: 999px;
+  padding: .1rem .55rem;
+  font-size: .72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* ---------------- Botones ---------------- */
+.btn-oxxo {
+  background: var(--oxxo-rojo);
+  color: #fff;
+  font-weight: 600;
+  border: none;
+  border-radius: 12px;
+  padding: .6rem 1.4rem;
+  transition: background .15s, color .15s, transform .05s;
+}
+
+.btn-oxxo:hover {
+  background: var(--oxxo-amarillo);
+  color: var(--oxxo-gris);
+}
+
+.btn-oxxo:active {
+  transform: translateY(1px);
+}
+
+.btn-oxxo:disabled {
+  background: #c9ccd1;
+  color: #fff;
+  cursor: not-allowed;
+}
+
+.btn-outline-oxxo {
+  background: transparent;
+  color: var(--oxxo-rojo);
+  border: 2px solid var(--oxxo-rojo);
+  font-weight: 600;
+  border-radius: 12px;
+  transition: all .15s;
+}
+
+.btn-outline-oxxo:hover {
+  background: var(--oxxo-rojo);
+  color: #fff;
+}
+
+/* ---------------- Tarjetas ---------------- */
+.card-oxxo {
+  background: #fff;
+  border: 1px solid var(--oxxo-borde);
+  border-radius: var(--oxxo-radio);
+  box-shadow: var(--oxxo-sombra);
+  transition: box-shadow .18s, transform .18s;
+}
+
+.titulo-seccion {
+  font-weight: 700;
+  position: relative;
+  padding-bottom: .4rem;
+}
+
+.titulo-seccion::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 52px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--oxxo-amarillo);
+}
+
+/* ---------------- Login ---------------- */
+.login-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--oxxo-rojo) 0%, var(--oxxo-rojo-osc) 100%);
+  padding: 1.5rem;
+}
+
+.login-card {
+  background: #fff;
+  border-radius: 22px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .25);
+  width: 100%;
+  max-width: 410px;
+  padding: 2.5rem 2.2rem;
+}
+
+.login-logo {
+  font-weight: 800;
+  font-size: 2.4rem;
+  letter-spacing: 1px;
+  color: var(--oxxo-rojo);
+  text-align: center;
+}
+
+.login-logo .punto {
+  color: var(--oxxo-amarillo);
+}
+
+.form-control-oxxo,
+.form-select-oxxo {
+  border-radius: 12px;
+  border: 1.5px solid var(--oxxo-borde);
+  padding: .7rem .9rem;
+}
+
+.form-control-oxxo:focus,
+.form-select-oxxo:focus {
+  border-color: var(--oxxo-rojo);
+  box-shadow: 0 0 0 .2rem rgba(232, 0, 28, .15);
+}
+
+/* ---------------- Catálogo de productos ---------------- */
+.producto-card {
+  background: #fff;
+  border: 1px solid var(--oxxo-borde);
+  border-radius: var(--oxxo-radio);
+  box-shadow: var(--oxxo-sombra);
+  padding: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  transition: box-shadow .18s, transform .18s;
+}
+
+.producto-card:hover {
+  box-shadow: var(--oxxo-sombra-hover);
+  transform: translateY(-3px);
+}
+
+.producto-card .emoji {
+  font-size: 2.2rem;
+  background: var(--oxxo-gris-suave);
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: .7rem;
+}
+
+.producto-card .nombre {
+  font-weight: 600;
+  line-height: 1.25;
+  margin-bottom: .25rem;
+}
+
+.producto-card .precio {
+  font-weight: 800;
+  font-size: 1.3rem;
+  color: var(--oxxo-rojo);
+}
+
+.producto-card .stock {
+  font-size: .78rem;
+  color: #7a7f87;
+  margin-bottom: .8rem;
+}
+
+.producto-card .stock.agotado {
+  color: var(--oxxo-rojo);
+  font-weight: 600;
+}
+
+/* ---------------- Carrito lateral ---------------- */
+.carrito {
+  position: sticky;
+  top: 88px;
+  background: #fff;
+  border: 1px solid var(--oxxo-borde);
+  border-radius: var(--oxxo-radio);
+  box-shadow: var(--oxxo-sombra);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 110px);
+}
+
+.carrito-header {
+  background: var(--oxxo-gris);
+  color: #fff;
+  border-radius: var(--oxxo-radio) var(--oxxo-radio) 0 0;
+  padding: 1rem 1.2rem;
+  font-weight: 700;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.carrito-header .contador {
+  background: var(--oxxo-amarillo);
+  color: var(--oxxo-gris);
+  border-radius: 999px;
+  padding: .1rem .6rem;
+  font-size: .8rem;
+}
+
+.carrito-items {
+  overflow-y: auto;
+  padding: .6rem 1rem;
+  flex: 1 1 auto;
+}
+
+.carrito-vacio {
+  text-align: center;
+  color: #9aa0a8;
+  padding: 2.5rem 1rem;
+}
+
+.carrito-item {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .65rem 0;
+  border-bottom: 1px dashed var(--oxxo-borde);
+}
+
+.carrito-item .info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.carrito-item .info .n {
+  font-weight: 600;
+  font-size: .9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.carrito-item .info .sub {
+  font-size: .78rem;
+  color: #7a7f87;
+}
+
+.qty {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--oxxo-borde);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.qty button {
+  border: none;
+  background: var(--oxxo-gris-suave);
+  width: 26px;
+  height: 26px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.qty button:hover {
+  background: var(--oxxo-amarillo);
+}
+
+.qty span {
+  min-width: 26px;
+  text-align: center;
+  font-weight: 600;
+  font-size: .85rem;
+}
+
+.btn-quitar {
+  border: none;
+  background: transparent;
+  color: #c9ccd1;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.btn-quitar:hover {
+  color: var(--oxxo-rojo);
+}
+
+.carrito-footer {
+  border-top: 2px solid var(--oxxo-gris-suave);
+  padding: 1rem 1.2rem 1.2rem;
+}
+
+.carrito-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 800;
+  font-size: 1.35rem;
+  margin-bottom: .8rem;
+}
+
+.carrito-total .monto {
+  color: var(--oxxo-rojo);
+}
+
+/* ---------------- Tablas reportes ---------------- */
+.tabla-oxxo {
+  background: #fff;
+  border-radius: var(--oxxo-radio);
+  overflow: hidden;
+  box-shadow: var(--oxxo-sombra);
+}
+
+.tabla-oxxo thead th {
+  background: var(--oxxo-gris);
+  color: #fff;
+  font-weight: 600;
+  border: none;
+  white-space: nowrap;
+}
+
+.tabla-oxxo tbody td {
+  vertical-align: middle;
+}
+
+.tabla-oxxo tbody tr:hover {
+  background: #fff8e1;
+}
+
+.kpi {
+  background: #fff;
+  border: 1px solid var(--oxxo-borde);
+  border-radius: var(--oxxo-radio);
+  box-shadow: var(--oxxo-sombra);
+  padding: 1.2rem 1.4rem;
+}
+
+.kpi .etq {
+  font-size: .8rem;
+  color: #7a7f87;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+  font-weight: 600;
+}
+
+.kpi .val {
+  font-size: 1.9rem;
+  font-weight: 800;
+  color: var(--oxxo-gris);
+}
+
+.kpi.destacado {
+  background: var(--oxxo-rojo);
+  border-color: var(--oxxo-rojo);
+}
+
+.kpi.destacado .etq,
+.kpi.destacado .val {
+  color: #fff;
+}
+
+.folio-mono {
+  font-family: 'Courier New', monospace;
+  font-size: .8rem;
+  color: #7a7f87;
+}
+
+.bandera {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: .4rem;
+}
+
+/* ---------------- Ticket ---------------- */
+.ticket {
+  font-family: 'Courier New', monospace;
+  background: #fff;
+  border: 1px dashed #b9bcc2;
+  border-radius: 10px;
+  padding: 1.2rem;
+}
+
+.ticket .linea {
+  display: flex;
+  justify-content: space-between;
+  font-size: .85rem;
+  padding: .15rem 0;
+}
+
+.ticket hr {
+  border-top: 1px dashed #b9bcc2;
+  margin: .6rem 0;
+}
+
+/* ---------------- Barra de filtros ---------------- */
+.barra-filtros {
+  background: #fff;
+  border: 1px solid var(--oxxo-borde);
+  border-radius: var(--oxxo-radio);
+  box-shadow: var(--oxxo-sombra);
+  padding: 1rem 1.2rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .9rem;
+  align-items: flex-end;
+}
+
+.barra-filtros .campo {
+  display: flex;
+  flex-direction: column;
+  gap: .25rem;
+}
+
+.barra-filtros label {
+  font-size: .75rem;
+  font-weight: 600;
+  color: #7a7f87;
+  text-transform: uppercase;
+  letter-spacing: .4px;
+}
+
+.barra-filtros select,
+.barra-filtros input {
+  border-radius: 10px;
+  border: 1.5px solid var(--oxxo-borde);
+  padding: .45rem .7rem;
+  min-width: 150px;
+}
+
+/* ---------------- Tarjetas de gráfica ---------------- */
+.chart-card {
+  background: #fff;
+  border: 1px solid var(--oxxo-borde);
+  border-radius: var(--oxxo-radio);
+  box-shadow: var(--oxxo-sombra);
+  padding: 1.2rem 1.3rem;
+  height: 100%;
+}
+
+.chart-card h6 {
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+
+.chart-wrap {
+  position: relative;
+  width: 100%;
+  height: 280px;
+}
+
+.chart-wrap.alto {
+  height: 360px;
+}
+
+/* ---------------- Tabs ---------------- */
+.nav-tabs-oxxo {
+  border-bottom: 2px solid var(--oxxo-borde);
+  gap: .3rem;
+}
+
+.nav-tabs-oxxo .nav-link {
+  border: none;
+  border-radius: 10px 10px 0 0;
+  color: #7a7f87;
+  font-weight: 600;
+  padding: .6rem 1.1rem;
+}
+
+.nav-tabs-oxxo .nav-link.active {
+  color: var(--oxxo-rojo);
+  background: transparent;
+  border-bottom: 3px solid var(--oxxo-rojo);
+}
+
+/* ---------------- Alertas stock ---------------- */
+.alerta-stock {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  padding: .65rem .9rem;
+  border-radius: 12px;
+  background: #fff8e1;
+  border: 1px solid #ffe082;
+  margin-bottom: .5rem;
+}
+
+.alerta-stock.critico {
+  background: #fdecea;
+  border-color: #f5b7b1;
+}
+
+.alerta-stock .pill-stock {
+  margin-left: auto;
+  background: var(--oxxo-rojo);
+  color: #fff;
+  border-radius: 999px;
+  padding: .1rem .6rem;
+  font-weight: 700;
+  font-size: .8rem;
+}
+
+/* ---------------- Badges de rol ---------------- */
+.tag-rol {
+  border-radius: 999px;
+  padding: .15rem .6rem;
+  font-size: .72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.tag-rol.cajero { background: #e8f0fe; color: #1a73e8; }
+.tag-rol.admin { background: #fff3cd; color: #b8860b; }
+.tag-rol.superadmin { background: var(--oxxo-rojo); color: #fff; }
+
+/* Botón de ícono pequeño en tablas */
+.btn-icono {
+  border: none;
+  background: var(--oxxo-gris-suave);
+  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+  font-size: .95rem;
+  transition: background .15s;
+}
+
+.btn-icono:hover { background: var(--oxxo-amarillo); }
+.btn-icono.peligro:hover { background: var(--oxxo-rojo); color: #fff; }

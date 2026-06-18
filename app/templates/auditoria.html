@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Auditoría · OXXO{% endblock %}
+{% block nav_auditoria %}activo{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+  <h4 class="titulo-seccion mb-0">Bitácora de auditoría</h4>
+  <button class="btn btn-outline-oxxo btn-sm" onclick="cargar()">↻ Actualizar</button>
+</div>
+
+<p class="text-muted">Registro de altas, bajas y cambios realizados por administradores.</p>
+
+<div id="cargando" class="text-center text-muted py-4"><div class="spinner-border text-danger"></div></div>
+<div id="errorAud" class="alert alert-danger d-none"></div>
+
+<div class="table-responsive d-none" id="tablaWrap">
+  <table class="table tabla-oxxo align-middle mb-0">
+    <thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Rol</th><th>Acción</th><th>Detalle</th></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+<div id="vacio" class="text-center text-muted py-5 d-none">
+  <div style="font-size:2.5rem">📜</div>Aún no hay eventos registrados.
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const ICONOS = {
+    ALTA_PRODUCTO: '🟢 Alta producto', BAJA_PRODUCTO: '🔴 Baja producto', EDIT_PRODUCTO: '✏️ Editó producto',
+    ALTA_USUARIO: '🟢 Alta trabajador', BAJA_USUARIO: '🔴 Baja trabajador', EDIT_USUARIO: '✏️ Editó trabajador',
+  };
+
+  async function cargar() {
+    document.getElementById('cargando').classList.remove('d-none');
+    document.getElementById('tablaWrap').classList.add('d-none');
+    document.getElementById('vacio').classList.add('d-none');
+    document.getElementById('errorAud').classList.add('d-none');
+    try {
+      const res = await fetch('/admin/auditoria?limite=200');
+      if (res.status === 401) { window.location.href = '/login'; return; }
+      if (res.status === 403) { window.location.href = '/panel'; return; }
+      if (!res.ok) throw new Error('No se pudo cargar la auditoría');
+      const data = await res.json();
+      document.getElementById('cargando').classList.add('d-none');
+
+      if (!data.eventos.length) { document.getElementById('vacio').classList.remove('d-none'); return; }
+
+      document.getElementById('tbody').innerHTML = data.eventos.map(e => `
+        <tr>
+          <td style="white-space:nowrap">${(e.ts || '').substring(0, 19)}</td>
+          <td class="fw-semibold">${e.usuario} <span class="text-muted">· ${e.sucursal_id}</span></td>
+          <td><span class="tag-rol ${e.rol}">${e.rol}</span></td>
+          <td>${ICONOS[e.accion] || e.accion}</td>
+          <td class="text-muted" style="font-size:.85rem">${e.detalle || ''}</td>
+        </tr>`).join('');
+      document.getElementById('tablaWrap').classList.remove('d-none');
+    } catch (err) {
+      document.getElementById('cargando').classList.add('d-none');
+      const e = document.getElementById('errorAud');
+      e.textContent = err.message; e.classList.remove('d-none');
+    }
+  }
+  cargar();
+</script>
+{% endblock %}

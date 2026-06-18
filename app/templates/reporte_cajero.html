@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Reporte del día · OXXO{% endblock %}
+{% block nav_reportes %}activo{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+  <h4 class="titulo-seccion mb-0">Ventas del día — {{ session.usuario.sucursal_id }}</h4>
+  <span class="text-muted" id="fechaReporte"></span>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-lg-4">
+    <div class="kpi">
+      <div class="etq">Ventas registradas</div>
+      <div class="val" id="kpiNum">—</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-4">
+    <div class="kpi destacado">
+      <div class="etq">Total del día</div>
+      <div class="val" id="kpiTotal">—</div>
+    </div>
+  </div>
+</div>
+
+<div id="estadoCarga" class="text-center text-muted py-5">
+  <div class="spinner-border text-danger" role="status"></div>
+  <p class="mt-2 mb-0">Cargando ventas…</p>
+</div>
+<div id="errorReporte" class="alert alert-danger d-none"></div>
+
+<div class="table-responsive d-none" id="contTabla">
+  <table class="table tabla-oxxo align-middle mb-0">
+    <thead>
+      <tr>
+        <th>Folio</th>
+        <th>Hora</th>
+        <th>Productos</th>
+        <th class="text-end">Total</th>
+      </tr>
+    </thead>
+    <tbody id="tbodyVentas"></tbody>
+  </table>
+</div>
+
+<div id="sinVentas" class="text-center text-muted py-5 d-none">
+  <div style="font-size:2.5rem">🗓️</div>
+  Aún no hay ventas registradas hoy.
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const fmt = (n) => '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  function horaCorta(ts) {
+    // ts viene como "2026-06-15 20:30:00"
+    const parte = (ts || '').split(' ')[1] || ts || '';
+    return parte.substring(0, 5) || '—';
+  }
+
+  function resumenProductos(productos) {
+    if (!productos || !productos.length) return '—';
+    return productos
+      .map(p => `<span class="badge rounded-pill text-bg-light border me-1 mb-1">${p.cantidad}× ${p.nombre}</span>`)
+      .join('');
+  }
+
+  async function cargar() {
+    try {
+      const res = await fetch('/reporte/sucursal');
+      if (res.status === 401) { window.location.href = '/login'; return; }
+      if (!res.ok) throw new Error('No se pudo cargar el reporte');
+      const data = await res.json();
+
+      document.getElementById('estadoCarga').classList.add('d-none');
+      document.getElementById('fechaReporte').textContent = '📅 ' + data.fecha;
+      document.getElementById('kpiNum').textContent = data.ventas.length;
+      document.getElementById('kpiTotal').textContent = fmt(data.total_dia);
+
+      if (!data.ventas.length) {
+        document.getElementById('sinVentas').classList.remove('d-none');
+        return;
+      }
+
+      // Ordenar por hora descendente (más reciente primero)
+      data.ventas.sort((a, b) => (b.hora || '').localeCompare(a.hora || ''));
+
+      document.getElementById('tbodyVentas').innerHTML = data.ventas.map(v => `
+        <tr>
+          <td><span class="folio-mono">${v.folio.substring(0, 8)}…</span></td>
+          <td>${horaCorta(v.hora)}</td>
+          <td>${resumenProductos(v.productos)}</td>
+          <td class="text-end fw-bold" style="color:var(--oxxo-rojo)">${fmt(v.total)}</td>
+        </tr>
+      `).join('');
+      document.getElementById('contTabla').classList.remove('d-none');
+    } catch (err) {
+      document.getElementById('estadoCarga').classList.add('d-none');
+      const e = document.getElementById('errorReporte');
+      e.textContent = err.message;
+      e.classList.remove('d-none');
+    }
+  }
+
+  cargar();
+</script>
+{% endblock %}

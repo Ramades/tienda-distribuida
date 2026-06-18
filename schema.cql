@@ -61,6 +61,26 @@ CREATE TABLE IF NOT EXISTS usuarios (
   sucursal_id   TEXT,
   username      TEXT,
   password_hash TEXT,
-  rol           TEXT,
+  rol           TEXT,   -- 'cajero' | 'admin' | 'superadmin'
   PRIMARY KEY (sucursal_id, username)
 );
+-- El SUPER ADMIN global se guarda con sucursal_id = 'GLOBAL' (ver seed_superadmin.py)
+
+-- ------------------------------------------------------------
+-- TABLA: auditoria
+-- Bitácora de acciones administrativas (altas/bajas/ediciones).
+-- Partition key fija 'AUDIT' (consulta global ordenada por tiempo).
+-- Clustering key: evento_id (TIMEUUID) en orden descendente.
+-- La crea automáticamente la app (ensure_admin_schema en run.py).
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS auditoria (
+  scope        TEXT,
+  evento_id    TIMEUUID,
+  ts           TIMESTAMP,
+  usuario      TEXT,
+  rol          TEXT,
+  sucursal_id  TEXT,
+  accion       TEXT,
+  detalle      TEXT,
+  PRIMARY KEY (scope, evento_id)
+) WITH CLUSTERING ORDER BY (evento_id DESC);

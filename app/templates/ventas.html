@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+{% block title %}Punto de venta · OXXO{% endblock %}
+{% block nav_ventas %}activo{% endblock %}
+{% block main_class %}container-fluid px-3 px-lg-4 py-4{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- Catálogo -->
+  <div class="col-lg-8">
+    <h4 class="titulo-seccion mb-4">Catálogo de productos</h4>
+
+    <div id="estadoCarga" class="text-center text-muted py-5">
+      <div class="spinner-border text-danger" role="status"></div>
+      <p class="mt-2 mb-0">Cargando productos…</p>
+    </div>
+
+    <div id="errorCatalogo" class="alert alert-danger d-none"></div>
+
+    <div id="catalogo" class="row g-3"></div>
+  </div>
+
+  <!-- Carrito lateral -->
+  <div class="col-lg-4">
+    <div class="carrito">
+      <div class="carrito-header">
+        <span>🛒 Carrito</span>
+        <span class="contador" id="contadorItems">0</span>
+      </div>
+
+      <div class="carrito-items" id="carritoItems">
+        <div class="carrito-vacio" id="carritoVacio">
+          <div style="font-size:2.5rem">🛍️</div>
+          Aún no hay productos.<br>Agrega desde el catálogo.
+        </div>
+      </div>
+
+      <div class="carrito-footer">
+        <div class="carrito-total">
+          <span>Total</span>
+          <span class="monto" id="totalCarrito">$0.00</span>
+        </div>
+        <button class="btn btn-oxxo w-100 py-2" id="btnConfirmar" disabled>
+          Confirmar venta
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Ticket -->
+<div class="modal fade" id="modalTicket" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius:18px;border:none">
+      <div class="modal-body p-4">
+        <div class="text-center mb-3">
+          <div style="font-size:3rem">✅</div>
+          <h5 class="fw-bold mb-0">¡Venta registrada!</h5>
+        </div>
+
+        <div class="ticket" id="ticketBody"></div>
+
+        <button class="btn btn-oxxo w-100 mt-3" data-bs-dismiss="modal">Nueva venta</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const SUCURSAL = "{{ session.usuario.sucursal_id }}";
+  let productos = [];           // catálogo
+  const carrito = new Map();    // producto_id -> { ...producto, cantidad }
+
+  const fmt = (n) => '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const emojiPara = (nombre) => {
+    const n = nombre.toLowerCase();
+    if (/(coca|agua|refresco|jugo|bebida|cerveza)/.test(n)) return '🥤';
+    if (/(sabrita|papas|botana|frituras)/.test(n)) return '🍟';
+    if (/(gansito|pan|pastel|dona|galleta|chocolate|dulce)/.test(n)) return '🍫';
+    if (/(café|cafe)/.test(n)) return '☕';
+    if (/(pila|duracell|bateria)/.test(n)) return '🔋';
+    if (/(cigarr|tabaco)/.test(n)) return '🚬';
+    if (/(leche|yogur)/.test(n)) return '🥛';
+    return '📦';
+  };
+
+  // ---------- Cargar catálogo ----------
+  async function cargarProductos() {
+    try {
+      const res = await fetch('/productos');
+      if (res.status === 401) { window.location.href = '/login'; return; }
+      if (!res.ok) throw new Error('No se pudo cargar el catálogo');
+      productos = await res.json();
+      document.getElementById('estadoCarga').classList.add('d-none');
+      renderCatalogo();
+    } catch (err) {
+      document.getElementById('estadoCarga').classList.add('d-none');
+      const e = document.getElementById('errorCatalogo');
+      e.textContent = err.message;
+      e.classList.remove('d-none');
+    }
+  }
+
+  function renderCatalogo() {
+    const cont = document.getElementById('catalogo');
+    if (!productos.length) {
+      cont.innerHTML = '<p class="text-muted">No hay productos registrados en esta sucursal.</p>';
+      return;
+    }
+    cont.innerHTML = productos.map(p => {
+      const agotado = p.stock <= 0;
+      return `
+        <div class="col-6 col-md-4 col-xl-3">
+          <div class="producto-card">
+            <div class="emoji">${emojiPara(p.nombre)}</div>
+            <div class="nombre">${p.nombre}</div>
+            <div class="precio">${fmt(p.precio)}</div>
+            <div class="stock ${agotado ? 'agotado' : ''}">${agotado ? 'Agotado' : 'Stock: ' + p.stock}</div>
+            <button class="btn btn-oxxo mt-auto btn-sm"
+                    ${agotado ? 'disabled' : ''}
+                    onclick="agregar('${p.producto_id}')">
+              Agregar
+            </button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  // ---------- Carrito ----------
+  window.agregar = function (id) {
+    const p = productos.find(x => x.producto_id === id);
+    if (!p) return;
+    const item = carrito.get(id);
+    const enCarrito = item ? item.cantidad : 0;
+    if (enCarrito >= p.stock) return; // no exceder stock
+    if (item) item.cantidad++;
+    else carrito.set(id, { ...p, cantidad: 1 });
+    renderCarrito();
+  };
+
+  window.cambiarCantidad = function (id, delta) {
+    const item = carrito.get(id);
+    if (!item) return;
+    const nueva = item.cantidad + delta;
+    if (nueva <= 0) carrito.delete(id);
+    else if (nueva <= item.stock) item.cantidad = nueva;
+    renderCarrito();
+  };
+
+  window.quitar = function (id) {
+    carrito.delete(id);
+    renderCarrito();
+  };
+
+  const CARRITO_VACIO_HTML = `
+    <div class="carrito-vacio" id="carritoVacio">
+      <div style="font-size:2.5rem">🛍️</div>
+      Aún no hay productos.<br>Agrega desde el catálogo.
+    </div>`;
+
+  function renderCarrito() {
+    const cont = document.getElementById('carritoItems');
+    const totalItems = [...carrito.values()].reduce((a, i) => a + i.cantidad, 0);
+    const total = [...carrito.values()].reduce((a, i) => a + i.precio * i.cantidad, 0);
+
+    document.getElementById('contadorItems').textContent = totalItems;
+    document.getElementById('totalCarrito').textContent = fmt(total);
+    document.getElementById('btnConfirmar').disabled = carrito.size === 0;
+
+    if (carrito.size === 0) {
+      cont.innerHTML = CARRITO_VACIO_HTML;
+      return;
+    }
+
+    cont.innerHTML = [...carrito.values()].map(i => `
+      <div class="carrito-item">
+        <div class="info">
+          <div class="n">${i.nombre}</div>
+          <div class="sub">${fmt(i.precio)} c/u · ${fmt(i.precio * i.cantidad)}</div>
+        </div>
+        <div class="qty">
+          <button onclick="cambiarCantidad('${i.producto_id}', -1)">−</button>
+          <span>${i.cantidad}</span>
+          <button onclick="cambiarCantidad('${i.producto_id}', 1)">+</button>
+        </div>
+        <button class="btn-quitar" title="Quitar" onclick="quitar('${i.producto_id}')">×</button>
+      </div>
+    `).join('');
+  }
+
+  // ---------- Confirmar venta ----------
+  document.getElementById('btnConfirmar').addEventListener('click', async () => {
+    if (carrito.size === 0) return;
+    const btn = document.getElementById('btnConfirmar');
+    btn.disabled = true;
+    btn.textContent = 'Procesando…';
+
+    const lineas = [...carrito.values()].map(i => ({
+      nombre: i.nombre,
+      cantidad: i.cantidad,
+      precio: i.precio
+    }));
+
+    try {
+      const res = await fetch('/venta', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productos: lineas })
+      });
+      if (res.status === 401) { window.location.href = '/login'; return; }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'No se pudo registrar la venta');
+
+      mostrarTicket(data, lineas);
+      carrito.clear();
+      renderCarrito();
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Confirmar venta';
+    }
+  });
+
+  function mostrarTicket(data, lineas) {
+    const ahora = new Date().toLocaleString('es-MX');
+    const filas = lineas.map(l => `
+      <div class="linea">
+        <span>${l.cantidad} × ${l.nombre}</span>
+        <span>${fmt(l.precio * l.cantidad)}</span>
+      </div>`).join('');
+
+    document.getElementById('ticketBody').innerHTML = `
+      <div class="text-center fw-bold">OXXO ${data.sucursal_id}</div>
+      <div class="text-center" style="font-size:.78rem;color:#7a7f87">${ahora}</div>
+      <hr>
+      ${filas}
+      <hr>
+      <div class="linea fw-bold" style="font-size:1rem">
+        <span>TOTAL</span><span>${fmt(data.total)}</span>
+      </div>
+      <hr>
+      <div style="font-size:.72rem;color:#7a7f87">Folio:</div>
+      <div class="folio-mono">${data.folio}</div>
+    `;
+    new bootstrap.Modal(document.getElementById('modalTicket')).show();
+  }
+
+  cargarProductos();
+</script>
+{% endblock %}

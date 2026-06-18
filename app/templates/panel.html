@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{% block title %}Panel · OXXO{% endblock %}
+{% block nav_panel %}activo{% endblock %}
+{% block main_class %}container-fluid px-3 px-lg-4 py-4{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <h4 class="titulo-seccion mb-0">Panel de control</h4>
+  <span class="text-muted" id="alcanceLabel"></span>
+</div>
+
+<!-- Filtros -->
+<div class="barra-filtros mb-4">
+  {% if session.usuario.rol == 'superadmin' %}
+  <div class="campo">
+    <label for="fSucursal">Sucursal</label>
+    <select id="fSucursal" class="form-select">
+      <option value="">🌐 Todas (global)</option>
+      {% for i in range(1, 11) %}
+      <option value="OXXO_{{ '%02d'|format(i) }}">OXXO_{{ '%02d'|format(i) }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  <div class="campo">
+    <label for="fDias">Periodo</label>
+    <select id="fDias" class="form-select">
+      <option value="7">Últimos 7 días</option>
+      <option value="30" selected>Últimos 30 días</option>
+      <option value="90">Últimos 90 días</option>
+    </select>
+  </div>
+  <button class="btn btn-oxxo" id="btnAplicar">Aplicar</button>
+  <a class="btn btn-outline-oxxo" id="btnCsv" href="#">⬇ Ventas CSV</a>
+</div>
+
+<!-- KPIs -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3"><div class="kpi destacado"><div class="etq">Ingresos</div><div class="val" id="kpiIngresos">—</div></div></div>
+  <div class="col-6 col-lg-3"><div class="kpi"><div class="etq">Ventas</div><div class="val" id="kpiVentas">—</div></div></div>
+  <div class="col-6 col-lg-3"><div class="kpi"><div class="etq">Ticket promedio</div><div class="val" id="kpiTicket">—</div></div></div>
+  <div class="col-6 col-lg-3"><div class="kpi"><div class="etq">Productos distintos</div><div class="val" id="kpiProductos">—</div></div></div>
+</div>
+
+<div id="cargando" class="text-center text-muted py-4">
+  <div class="spinner-border text-danger"></div>
+  <p class="mt-2 mb-0">Calculando métricas…</p>
+</div>
+<div id="errorPanel" class="alert alert-danger d-none"></div>
+
+<div id="contenido" class="d-none">
+  <!-- Gráficas -->
+  <div class="row g-3 mb-3">
+    <div class="col-lg-7">
+      <div class="chart-card">
+        <h6>📈 Ventas por día</h6>
+        <div class="chart-wrap"><canvas id="chartDia"></canvas></div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="chart-card">
+        <h6 id="tituloSucursal">🏪 Ingresos por sucursal</h6>
+        <div class="chart-wrap"><canvas id="chartSucursal"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-lg-6">
+      <div class="chart-card">
+        <h6>📦 Top 10 productos (unidades vendidas)</h6>
+        <div class="chart-wrap alto"><canvas id="chartProductos"></canvas></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="chart-card">
+        <h6>🧑‍💼 Ventas por cajero (top 10)</h6>
+        <div class="chart-wrap alto"><canvas id="chartCajeros"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alertas de stock bajo -->
+  <div class="row g-3">
+    <div class="col-12">
+      <div class="chart-card">
+        <h6>⚠️ Alertas de stock bajo <span class="text-muted fw-normal" id="umbralLabel"></span></h6>
+        <div id="alertasStock" class="row g-2"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const ROJO = '#E8001C', AMARILLO = '#FFD100', GRIS = '#1A1A1A';
+  const fmt = (n) => '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const charts = {};
+
+  function sucursalParam() {
+    const sel = document.getElementById('fSucursal');
+    return sel ? sel.value : '';
+  }
+  function diasParam() {
+    return document.getElementById('fDias').value;
+  }
+  function qs() {
+    const p = new URLSearchParams();
+    if (sucursalParam()) p.set('sucursal_id', sucursalParam());
+    p.set('dias', diasParam());
+    return p.toString();
+  }
+
+  function destruir(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+  async function cargar() {
+    document.getElementById('cargando').classList.remove('d-none');
+    document.getElementById('contenido').classList.add('d-none');
+    document.getElementById('errorPanel').classList.add('d-none');
+
+    try {
+      const [resDash, resAlertas] = await Promise.all([
+        fetch('/admin/dashboard?' + qs()),
+        fetch('/admin/inventario/alertas?' + (sucursalParam() ? 'sucursal_id=' + sucursalParam() : ''))
+      ]);
+      if (resDash.status === 401) { window.location.href = '/login'; return; }
+      if (!resDash.ok) throw new Error('No se pudo cargar el panel');
+      const data = await resDash.json();
+      const alertas = resAlertas.ok ? await resAlertas.json() : { alertas: [], umbral: '' };
+
+      pintar(data, alertas);
+
+      document.getElementById('alcanceLabel').textContent =
+        '🔎 ' + data.alcance + ' · ' + data.periodo_dias + ' días';
+      document.getElementById('btnCsv').href = '/admin/export/ventas.csv?' + qs();
+
+      document.getElementById('cargando').classList.add('d-none');
+      document.getElementById('contenido').classList.remove('d-none');
+    } catch (err) {
+      document.getElementById('cargando').classList.add('d-none');
+      const e = document.getElementById('errorPanel');
+      e.textContent = err.message;
+      e.classList.remove('d-none');
+    }
+  }
+
+  function pintar(data, alertasData) {
+    // KPIs
+    document.getElementById('kpiIngresos').textContent = fmt(data.kpis.ingresos);
+    document.getElementById('kpiVentas').textContent = data.kpis.total_ventas;
+    document.getElementById('kpiTicket').textContent = fmt(data.kpis.ticket_promedio);
+    document.getElementById('kpiProductos').textContent = data.kpis.productos_distintos;
+
+    // Ventas por día (línea)
+    destruir('dia');
+    charts.dia = new Chart(document.getElementById('chartDia'), {
+      type: 'line',
+      data: {
+        labels: data.ventas_por_dia.map(d => d.fecha.substring(5)),
+        datasets: [{
+          label: 'Ingresos', data: data.ventas_por_dia.map(d => d.total),
+          borderColor: ROJO, backgroundColor: 'rgba(232,0,28,.12)',
+          fill: true, tension: .3, pointRadius: 2
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    });
+
+    // Ingresos por sucursal (barra) — si es 1 sola, igual se ve
+    destruir('suc');
+    const soloUna = data.ventas_por_sucursal.length <= 1;
+    document.getElementById('tituloSucursal').style.display = soloUna ? 'none' : '';
+    charts.suc = new Chart(document.getElementById('chartSucursal'), {
+      type: 'bar',
+      data: {
+        labels: data.ventas_por_sucursal.map(s => s.sucursal_id.replace('OXXO_', '')),
+        datasets: [{ label: 'Ingresos', data: data.ventas_por_sucursal.map(s => s.total),
+          backgroundColor: AMARILLO, borderColor: ROJO, borderWidth: 1, borderRadius: 6 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    });
+
+    // Top productos (barra horizontal)
+    destruir('prod');
+    const top = data.top_productos.slice(0, 10);
+    charts.prod = new Chart(document.getElementById('chartProductos'), {
+      type: 'bar',
+      data: {
+        labels: top.map(p => p.nombre),
+        datasets: [{ label: 'Unidades', data: top.map(p => p.unidades),
+          backgroundColor: ROJO, borderRadius: 6 }]
+      },
+      options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    });
+
+    // Ventas por cajero (barra)
+    destruir('caj');
+    const topC = data.ventas_por_cajero.slice(0, 10);
+    charts.caj = new Chart(document.getElementById('chartCajeros'), {
+      type: 'bar',
+      data: {
+        labels: topC.map(c => c.cajero + ' (' + c.sucursal_id.replace('OXXO_', '') + ')'),
+        datasets: [{ label: 'Ingresos', data: topC.map(c => c.total),
+          backgroundColor: GRIS, borderRadius: 6 }]
+      },
+      options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    });
+
+    // Alertas de stock
+    const cont = document.getElementById('alertasStock');
+    document.getElementById('umbralLabel').textContent = '(stock ≤ ' + alertasData.umbral + ')';
+    if (!alertasData.alertas || !alertasData.alertas.length) {
+      cont.innerHTML = '<div class="col-12 text-muted py-2">✅ Sin productos por agotarse.</div>';
+    } else {
+      cont.innerHTML = alertasData.alertas.slice(0, 30).map(a => `
+        <div class="col-md-6 col-xl-4">
+          <div class="alerta-stock ${a.stock <= 5 ? 'critico' : ''}">
+            <span>${a.stock <= 5 ? '🔴' : '🟡'}</span>
+            <div>
+              <div class="fw-semibold" style="font-size:.9rem">${a.nombre}</div>
+              <div class="text-muted" style="font-size:.78rem">${a.sucursal_id}</div>
+            </div>
+            <span class="pill-stock">${a.stock}</span>
+          </div>
+        </div>`).join('');
+    }
+  }
+
+  document.getElementById('btnAplicar').addEventListener('click', cargar);
+  const selSuc = document.getElementById('fSucursal');
+  if (selSuc) selSuc.addEventListener('change', cargar);
+  document.getElementById('fDias').addEventListener('change', cargar);
+
+  cargar();
+</script>
+{% endblock %}

@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}Reportes · OXXO{% endblock %}
+{% block nav_reportes %}activo{% endblock %}
+{% block main_class %}container-fluid px-3 px-lg-4 py-4{% endblock %}
+
+{% block content %}
+{% set es_super = session.usuario.rol == 'superadmin' %}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <h4 class="titulo-seccion mb-0">Reportes</h4>
+  <span class="text-muted" id="alcanceLabel"></span>
+</div>
+
+<!-- Filtros -->
+<div class="barra-filtros mb-4">
+  {% if es_super %}
+  <div class="campo">
+    <label for="fSucursal">Sucursal</label>
+    <select id="fSucursal" class="form-select">
+      <option value="">🌐 Todas (global)</option>
+      {% for i in range(1, 11) %}
+      <option value="OXXO_{{ '%02d'|format(i) }}">OXXO_{{ '%02d'|format(i) }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  <div class="campo">
+    <label for="fDias">Periodo</label>
+    <select id="fDias" class="form-select">
+      <option value="7">Últimos 7 días</option>
+      <option value="30" selected>Últimos 30 días</option>
+      <option value="90">Últimos 90 días</option>
+    </select>
+  </div>
+  <button class="btn btn-oxxo" id="btnAplicar">Aplicar</button>
+</div>
+
+<ul class="nav nav-tabs nav-tabs-oxxo mb-3" role="tablist">
+  <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabSuc">🏪 Por sucursal</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabCaj">🧑‍💼 Por cajero</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabProd">📦 Por producto</button></li>
+</ul>
+
+<div id="cargando" class="text-center text-muted py-4"><div class="spinner-border text-danger"></div></div>
+<div id="errorRep" class="alert alert-danger d-none"></div>
+
+<div class="tab-content" id="contenido" style="display:none">
+  <!-- ===== POR SUCURSAL ===== -->
+  <div class="tab-pane fade show active" id="tabSuc">
+    <div class="row g-3 mb-3">
+      <div class="col-sm-4"><div class="kpi destacado"><div class="etq">Ingresos totales</div><div class="val" id="kIngresos">—</div></div></div>
+      <div class="col-sm-4"><div class="kpi"><div class="etq">Ventas</div><div class="val" id="kVentas">—</div></div></div>
+      <div class="col-sm-4"><div class="kpi"><div class="etq">Ticket promedio</div><div class="val" id="kTicket">—</div></div></div>
+    </div>
+    <div class="table-responsive">
+      <table class="table tabla-oxxo align-middle mb-0">
+        <thead><tr><th>#</th><th>Sucursal</th><th class="text-center">Ventas</th><th class="text-end">Ingresos</th><th style="min-width:160px">Participación</th></tr></thead>
+        <tbody id="tbodySuc"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===== POR CAJERO ===== -->
+  <div class="tab-pane fade" id="tabCaj">
+    <div class="table-responsive">
+      <table class="table tabla-oxxo align-middle mb-0">
+        <thead><tr><th>#</th><th>Cajero</th><th>Sucursal</th><th class="text-center">Ventas</th><th class="text-center">Unidades</th><th class="text-end">Ingresos</th><th class="text-end">Ticket prom.</th></tr></thead>
+        <tbody id="tbodyCaj"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===== POR PRODUCTO ===== -->
+  <div class="tab-pane fade" id="tabProd">
+    <p class="text-muted">Inventario actual por producto y su distribución entre sucursales, más unidades vendidas en el periodo.</p>
+    <div class="table-responsive">
+      <table class="table tabla-oxxo align-middle mb-0">
+        <thead><tr><th>Producto</th><th class="text-end">Precio</th><th class="text-center">Stock total</th><th class="text-center">Vendidos</th><th>Distribución por sucursal</th></tr></thead>
+        <tbody id="tbodyProd"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const fmt = (n) => '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  function sucParam() { const s = document.getElementById('fSucursal'); return s ? s.value : ''; }
+  function dias() { return document.getElementById('fDias').value; }
+  function qs() {
+    const p = new URLSearchParams();
+    if (sucParam()) p.set('sucursal_id', sucParam());
+    p.set('dias', dias());
+    return p.toString();
+  }
+
+  async function cargar() {
+    document.getElementById('cargando').classList.remove('d-none');
+    document.getElementById('contenido').style.display = 'none';
+    document.getElementById('errorRep').classList.add('d-none');
+    try {
+      const [dash, caj, prod] = await Promise.all([
+        fetch('/admin/dashboard?' + qs()).then(r => r.json()),
+        fetch('/admin/reporte/cajeros?' + qs()).then(r => r.json()),
+        fetch('/admin/reporte/productos?' + qs()).then(r => r.json()),
+      ]);
+      pintarSucursal(dash);
+      pintarCajeros(caj);
+      pintarProductos(prod);
+      document.getElementById('alcanceLabel').textContent = '🔎 ' + dash.alcance + ' · ' + dash.periodo_dias + ' días';
+      document.getElementById('cargando').classList.add('d-none');
+      document.getElementById('contenido').style.display = '';
+    } catch (err) {
+      document.getElementById('cargando').classList.add('d-none');
+      const e = document.getElementById('errorRep');
+      e.textContent = 'No se pudieron cargar los reportes'; e.classList.remove('d-none');
+    }
+  }
+
+  function pintarSucursal(d) {
+    document.getElementById('kIngresos').textContent = fmt(d.kpis.ingresos);
+    document.getElementById('kVentas').textContent = d.kpis.total_ventas;
+    document.getElementById('kTicket').textContent = fmt(d.kpis.ticket_promedio);
+    const max = Math.max(...d.ventas_por_sucursal.map(s => s.total), 1);
+    const orden = [...d.ventas_por_sucursal].sort((a, b) => b.total - a.total);
+    document.getElementById('tbodySuc').innerHTML = orden.map((s, i) => {
+      const pct = d.kpis.ingresos > 0 ? (s.total / d.kpis.ingresos * 100) : 0;
+      return `<tr>
+        <td class="text-muted">${i + 1}</td>
+        <td class="fw-semibold"><span class="bandera" style="background:${s.num_ventas ? '#27ae60' : '#c9ccd1'}"></span>${s.sucursal_id}</td>
+        <td class="text-center">${s.num_ventas}</td>
+        <td class="text-end fw-bold">${fmt(s.total)}</td>
+        <td><div class="d-flex align-items-center gap-2">
+          <div class="progress flex-grow-1" style="height:8px;border-radius:6px">
+            <div class="progress-bar" style="width:${s.total / max * 100}%;background:${i === 0 ? 'var(--oxxo-rojo)' : 'var(--oxxo-amarillo)'}"></div>
+          </div><small class="text-muted" style="min-width:42px">${pct.toFixed(1)}%</small>
+        </div></td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="5" class="text-center text-muted py-4">Sin datos.</td></tr>';
+  }
+
+  function pintarCajeros(d) {
+    document.getElementById('tbodyCaj').innerHTML = (d.cajeros || []).map((c, i) => `
+      <tr>
+        <td class="text-muted">${i + 1}</td>
+        <td class="fw-semibold">${c.cajero}</td>
+        <td><span class="text-muted">${c.sucursal_id}</span></td>
+        <td class="text-center">${c.num_ventas}</td>
+        <td class="text-center">${c.unidades_vendidas}</td>
+        <td class="text-end fw-bold">${fmt(c.total)}</td>
+        <td class="text-end">${fmt(c.ticket_promedio)}</td>
+      </tr>`).join('') || '<tr><td colspan="7" class="text-center text-muted py-4">Sin ventas en el periodo.</td></tr>';
+  }
+
+  function pintarProductos(d) {
+    document.getElementById('tbodyProd').innerHTML = (d.productos || []).map(p => {
+      const dist = Object.entries(p.por_sucursal).sort()
+        .map(([s, n]) => `<span class="badge rounded-pill text-bg-light border me-1 mb-1">${s.replace('OXXO_', '#')}: ${n}</span>`).join('');
+      return `<tr>
+        <td class="fw-semibold">${p.nombre}</td>
+        <td class="text-end">${fmt(p.precio)}</td>
+        <td class="text-center fw-bold">${p.stock_total}</td>
+        <td class="text-center">${p.vendidos}</td>
+        <td>${dist}</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="5" class="text-center text-muted py-4">Sin productos.</td></tr>';
+  }
+
+  document.getElementById('btnAplicar').addEventListener('click', cargar);
+  const selSuc = document.getElementById('fSucursal');
+  if (selSuc) selSuc.addEventListener('change', cargar);
+  document.getElementById('fDias').addEventListener('change', cargar);
+  cargar();
+</script>
+{% endblock %}
